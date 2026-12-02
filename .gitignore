@@ -1,0 +1,8 @@
+.custom.el
+*.elc
+*.eld
+
+var/
+eln-cache/
+elpa/
+tree-sitter/

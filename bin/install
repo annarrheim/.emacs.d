@@ -1,0 +1,20 @@
+#!/bin/sh
+# Copy the scripts in bin/ (except this one) to ~/.local/bin.
+# Re-run after changing them.
+set -eu
+
+src="$(cd "$(dirname "$0")" && pwd)"
+dest="${1:-$HOME/.local/bin}"
+
+mkdir -p "$dest"
+for f in "$src"/*; do
+  name="$(basename "$f")"
+  [ "$name" = install ] && continue
+  install -m 755 "$f" "$dest/$name"
+  echo "installed $dest/$name"
+done
+
+case ":$PATH:" in
+  *":$dest:"*) ;;
+  *) echo "note: $dest is not on your PATH" >&2 ;;
+esac

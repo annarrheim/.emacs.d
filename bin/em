@@ -1,0 +1,12 @@
+#!/bin/sh
+# em: fast terminal Emacs for quick edits (git commits, config tweaks).
+# Starts with -Q (no init.el, no packages) and loads only lisp/quick.el.
+# Use as $EDITOR. Install with bin/install.
+
+quick="${EMACS_QUICK_EL:-$HOME/.emacs.d/lisp/quick.el}"
+
+if [ -r "$quick" ]; then
+  exec emacs -nw -Q -l "$quick" "$@"
+else
+  exec emacs -nw -Q "$@"
+fi

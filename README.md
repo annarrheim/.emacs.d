@@ -1,7 +1,16 @@
 # Emacs configuration
 
-A modular Emacs 30 configuration. It starts in about 0.2 s once packages are
+A modular Emacs 31 configuration. It starts in about 0.2 s once packages are
 installed, and you can recover from a broken edit without restarting Emacs.
+
+## Setup
+
+Run `~/.emacs.d/scripts/setup` on a new machine, after upgrading Emacs, and
+after adding a language. It is safe to re-run: it checks Emacs is 31 or later,
+installs missing packages and tree-sitter grammars, recompiles packages when
+the Emacs version changed, and lists missing language servers and optional
+tools.
+Steps that need `sudo` are printed for you to run instead.
 
 ## Layout
 
@@ -15,9 +24,10 @@ installed, and you can recover from a broken edit without restarting Emacs.
 | `lisp/init-editing.el` | vundo, avy, expreg, wgrep, ace-window, ws-butler |
 | `lisp/init-dired.el` | Enhanced built-in Dired, diredfl (Dired+ colours), nerd-icons-dired |
 | `lisp/init-dev.el` | tree-sitter (treesit-auto), eglot, flymake, magit, projectile, diff-hl, PATH import, direnv |
-| `lisp/init-langs.el` | LSP per language. Rust uses rust-analyzer with clippy and formats on save |
+| `lisp/init-langs.el` | LSP per language. Rust uses rust-analyzer with clippy and formats on save. Astro via astro-ts-mode |
 | `lisp/quick.el` | Minimal settings for `bin/em`. Not loaded by `init.el` |
 | `bin/em`, `bin/install` | Fast terminal Emacs wrapper and its installer |
+| `scripts/setup` | Installs or checks what the config needs outside its own files: Emacs 31+, grammars, package recompile, language servers |
 
 Generated files:
 
@@ -222,10 +232,22 @@ at point.
 ## Language servers
 
 Eglot starts automatically in Rust, Python, Go, TypeScript/TSX, JavaScript,
-C and C++ buffers, as long as the language server is installed. In any other
+C, C++ and Astro buffers, as long as the language server is installed. In any other
 buffer, run `M-x eglot`.
 
 - Rust: `rustup component add rust-analyzer` (it already comes from asdf here)
+- TypeScript/JavaScript: in a project on TypeScript 7 (the Go port), its own
+  `tsc --lsp`, with `runExternalCode` when `@astrojs/ts-content-mapper` is
+  installed so imports of `.astro` files resolve. Elsewhere Eglot's default,
+  `typescript-language-server` (not installed by `scripts/setup`).
+- Astro: the same `tsc --lsp` as the project's `.ts` files (one server for
+  both), in projects on TypeScript 7.1+ with `@astrojs/ts-content-mapper`
+  installed and listed under `contentMappers` in `tsconfig.json`. It runs the
+  mapper from `node_modules` (`runExternalCode`). Other Astro projects get no
+  language server, only highlighting and indentation.
+
+  The first `.astro` file offers to install the astro, css, typescript and
+  html grammars.
 
 ## Theme
 

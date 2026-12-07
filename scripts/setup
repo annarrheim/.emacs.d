@@ -1,0 +1,109 @@
+#!/bin/sh
+# Set up everything this configuration needs outside Emacs itself.
+# Safe to re-run at any time: each step checks first and only acts when
+# something is missing.  Run it on a new machine, after upgrading Emacs, or
+# after adding a language to lisp/init-langs.el.
+#
+# It never uses sudo: steps that need root are printed for you to run.
+set -eu
+
+emacs_dir="$(cd "$(dirname "$0")/.." && pwd)"
+min_emacs=31
+stamp="$emacs_dir/var/setup-emacs-version"
+todo=""                       # commands the user has to run by hand
+
+say()  { printf '\033[1m==> %s\033[0m\n' "$*"; }
+ok()   { printf '    ok: %s\n' "$*"; }
+warn() { printf '    \033[33m!! %s\033[0m\n' "$*" >&2; }
+need() { todo="$todo
+  $*"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# --- 1. Emacs version ---------------------------------------------------------
+say "Emacs"
+if ! have emacs; then
+  warn "emacs is not on PATH"
+  need "sudo snap install emacs --classic"
+  printf '\nInstall Emacs first, then re-run this script:%s\n' "$todo"
+  exit 1
+fi
+version="$(emacs --batch --eval '(princ emacs-version)')"
+major="${version%%.*}"
+if [ "$major" -lt "$min_emacs" ]; then
+  warn "$(command -v emacs) is Emacs $version; Emacs $min_emacs+ is needed (astro-ts-mode)"
+  if [ -x /snap/bin/emacs ]; then
+    warn "a newer Emacs is in /snap/bin but $(command -v emacs) comes first on PATH"
+    need "sudo apt remove emacs-pgtk emacs   # let /snap/bin/emacs win"
+  else
+    need "sudo snap install emacs --classic"
+    need "sudo apt remove emacs-pgtk emacs   # so the old one doesn't shadow it"
+  fi
+  printf '\nUpgrade Emacs first, then re-run this script:%s\n' "$todo"
+  exit 1
+fi
+ok "Emacs $version ($(command -v emacs))"
+
+# --- 2. Build tools -----------------------------------------------------------
+say "Build tools"
+if have cc || have gcc; then
+  ok "C compiler (needed to build tree-sitter grammars)"
+else
+  warn "no C compiler: tree-sitter grammars can't be built"
+  need "sudo apt install build-essential"
+fi
+have git && ok "git" || { warn "git is missing"; need "sudo apt install git"; }
+
+# --- 3. Language servers ------------------------------------------------------
+say "Language servers"
+# TypeScript and Astro use each project's own TypeScript 7 (`tsc --lsp`), so
+# there is nothing to install globally for them.
+have rust-analyzer && ok "rust-analyzer (Rust)" \
+  || warn "rust-analyzer missing (optional): rustup component add rust-analyzer"
+
+# --- 4. Packages and grammars -------------------------------------------------
+# Loading the config installs any missing package.  If Emacs's version changed
+# since the last run, packages are byte-compiled for the old one: recompile.
+say "Emacs packages and tree-sitter grammars"
+last="$(cat "$stamp" 2>/dev/null || echo none)"
+if [ "$last" = "$version" ]; then
+  recompile=nil
+else
+  recompile=t
+  echo "    Emacs changed ($last -> $version): packages will be recompiled"
+fi
+emacs --batch \
+  -l "$emacs_dir/early-init.el" -f package-activate-all -l "$emacs_dir/init.el" \
+  --eval "(progn
+            (when my/module-errors
+              (error \"Config modules failed: %S\" my/module-errors))
+            (let ((treesit-auto-install-grammar 'always))
+              (my/astro-ensure-grammars))
+            (when $recompile
+              ;; quickstart leaves package-alist empty: fill it first.
+              (package-load-all-descriptors)
+              (package-recompile-all)))" 2>&1 \
+  | grep -v '^Loading\|^Importing\|temporarily since\|^Package refresh\|Repeat mode' \
+  || true
+# grep's exit status hides Emacs's: check the result directly.
+if emacs --batch -l "$emacs_dir/early-init.el" \
+     --eval "(kill-emacs (if (seq-every-p #'treesit-language-available-p '(astro css typescript html)) 0 1))"
+then
+  ok "Astro grammars (astro, css, typescript, html)"
+  mkdir -p "$(dirname "$stamp")" && echo "$version" > "$stamp"
+else
+  warn "some grammars are still missing: see the output above"
+fi
+
+# --- 5. Optional extras -------------------------------------------------------
+say "Optional extras"
+have fd && ok "fd (M-s f)" || warn "fd missing (optional, for M-s f)"
+have emacs-lsp-booster && ok "emacs-lsp-booster (faster Eglot)" \
+  || warn "emacs-lsp-booster missing (optional): https://github.com/blahgeek/emacs-lsp-booster/releases"
+have direnv && ok "direnv (.envrc support)" || warn "direnv missing (optional)"
+
+# --- Summary ------------------------------------------------------------------
+if [ -n "$todo" ]; then
+  printf '\nRun these yourself, then re-run this script:%s\n' "$todo"
+  exit 1
+fi
+printf '\nAll set.\n'

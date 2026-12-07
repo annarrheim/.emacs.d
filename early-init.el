@@ -40,6 +40,10 @@
 ;; which makes `package-initialize' much faster.  It is refreshed
 ;; automatically whenever a package is installed or removed.
 (setq package-quickstart t)
+;; Some autoloads call treesit functions directly (astro-ts-mode checks
+;; `treesit-ready-p'), and treesit isn't preloaded, which would abort loading
+;; the whole quickstart file.
+(require 'treesit)
 
 ;; --- UI: set before the first frame so it never flashes -----------------------
 (setq default-frame-alist
